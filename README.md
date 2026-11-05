@@ -5,6 +5,36 @@ familiar interface of classic Windows WordPad: menu bar, ribbon, ruler, white pa
 status bar. One page, no split preview — you type, it renders, and the file on disk
 stays clean, portable Markdown.
 
+## Project scope
+
+Build a real cross-platform desktop app (Windows/macOS/Linux) that replaces the
+WordPad workflow for plain-text people:
+
+- **Native format is `.md`** — CommonMark + GFM; files open in any other editor
+- **True WYSIWYG**: rich-text editing with clean markdown serialization and
+  verified round-tripping (headings, bold/italic/underline, lists, quotes,
+  code, tables, links, images)
+- **WordPad interface**: ribbon toolbar (Clipboard/Font/Paragraph/Insert/File),
+  ruler, white page canvas, status bar with live counts, zoom
+- **Source toggle** (Ctrl+M) to see/edit the raw markdown, parse back on return
+- **Real file handling**: open/save dialogs, dirty tracking, autosave, recent files
+- Theme-level fonts (markdown stores content, not styling)
+
+## Status (as of Nov 2026)
+
+- ✅ v0.1 working: Tauri 2 shell + TipTap v3 + `@tiptap/markdown`; native window
+  verified headless (Xvfb); markdown round-trip tested; commits `d2d6f18`, `02d4c36`
+- ⏸ **Paused until ~Nov 19–25, 2026**: release build needs ~2–3GB disk; this box
+  is at 96% full. Waiting on the Qotom SATA storage upgrade (cable delivery
+  Nov 19–25 — see `~/qotom-storage-upgrade/`). Resume right after the LVM extend.
+
+## Next steps (on resume)
+
+1. Release build (`cargo build --release`) → installable .deb
+2. Recent-files menu, autosave, find & replace
+3. Windows/macOS packaging + app icon
+
+
 ## Decisions (locked 2026-09-18)
 
 | Decision | Choice |
