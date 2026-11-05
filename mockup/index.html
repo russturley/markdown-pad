@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Markdown Pad — Interactive Mockup</title>
+<style>
+  :root {
+    --chrome: #f0f0f0;
+    --chrome-dark: #dcdcdc;
+    --ribbon-bg: #f5f5f5;
+    --border: #b4b4b4;
+    --border-light: #d9d9d9;
+    --ink: #1a1a1a;
+    --muted: #6b6b6b;
+    --accent: #1a73e8;
+    --accent-soft: #e8f0fe;
+    --backdrop: #808080;
+    --page: #ffffff;
+    --hover: #fff3be;
+    --active: #cde8ff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    color: var(--ink);
+    background: var(--backdrop);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ===== Title bar ===== */
+  .titlebar {
+    height: 32px;
+    background: var(--chrome);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .app-icon {
+    width: 16px; height: 16px;
+    margin: 0 8px 0 10px;
+    background: linear-gradient(135deg, #4a9eff, #1a5fb4);
+    border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 10px; font-weight: 700; font-family: Georgia, serif;
+  }
+  .title-text { font-size: 12px; color: #333; flex: 1; }
+  .win-controls { display: flex; height: 100%; }
+  .win-btn {
+    width: 45px; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: #444;
+    border-left: 1px solid var(--border-light);
+    cursor: default;
+  }
+  .win-btn.close:hover { background: #e81123; color: #fff; }
+  .win-btn:not(.close):hover { background: #e5e5e5; }
+
+  /* ===== Quick access + ribbon tabs ===== */
+  .qat {
+    background: var(--chrome);
+    padding: 3px 10px 0 10px;
+    display: flex; align-items: center; gap: 2px;
+    flex-shrink: 0;
+  }
+  .qat-btn {
+    width: 24px; height: 22px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 2px; font-size: 12px; cursor: pointer;
+    border: 1px solid transparent;
+  }
+  .qat-btn:hover { background: var(--hover); border-color: #e0c878; }
+  .ribbon-tabs {
+    background: var(--chrome);
+    padding: 4px 10px 0 6px;
+    display: flex; gap: 2px;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .ribbon-tab {
+    padding: 6px 16px 5px 16px;
+    font-size: 12px;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 3px 3px 0 0;
+    cursor: pointer;
+    color: #333;
+    position: relative; top: 1px;
+  }
+  .ribbon-tab:hover { color: #000; background: #fafafa; }
+  .ribbon-tab.active {
+    background: var(--ribbon-bg);
+    border-color: var(--border);
+    font-weight: 600;
+  }
+  .ribbon-tab .kbd-hint { color: var(--accent); font-weight: 700; }
+
+  /* ===== Ribbon body ===== */
+  .ribbon {
+    background: var(--ribbon-bg);
+    border-bottom: 1px solid var(--border);
+    padding: 4px 6px 6px 6px;
+    display: flex;
+    gap: 0;
+    flex-shrink: 0;
+    min-height: 86px;
+    align-items: stretch;
+  }
+  .rb-group {
+    display: flex; flex-direction: column;
+    padding: 0 8px;
+    border-right: 1px solid var(--border-light);
+    min-width: 0;
+  }
+  .rb-group:last-child { border-right: none; }
+  .rb-controls { display: flex; gap: 2px; flex: 1; align-items: flex-start; flex-wrap: wrap; }
+  .rb-label {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    padding-top: 3px;
+  }
+  .rb-btn {
+    min-width: 24px; height: 24px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    cursor: pointer;
+    font-size: 13px;
+    background: transparent;
+    font-family: inherit;
+    padding: 0 4px;
+  }
+  .rb-btn:hover { background: var(--hover); border-color: #e0c878; }
+  .rb-btn:active, .rb-btn.on { background: var(--active); border-color: #7da2c7; }
+  .rb-btn.big {
+    flex-direction: column;
+    height: 56px; min-width: 44px;
+    font-size: 16px; gap: 2px;
+  }
+  .rb-btn.big .lbl { font-size: 10px; }
+  .rb-btn .sym { font-family: Georgia, serif; font-weight: 700; }
+  .rb-btn select, .rb-btn.font-select, .rb-btn.size-select {
+    height: 22px; border: 1px solid var(--border);
+    background: #fff; font-size: 12px; font-family: inherit;
+    border-radius: 2px; cursor: pointer; outline: none;
+  }
+  .font-select { width: 130px; }
+  .size-select { width: 52px; }
+  .rb-col { display: flex; flex-direction: column; gap: 2px; }
+  .rb-row { display: flex; gap: 2px; }
+  .color-swatch {
+    width: 16px; height: 16px;
+    background: #cc0000; border: 1px solid #999; border-radius: 2px;
+    position: relative;
+  }
+  .color-swatch::after {
+    content: "▾"; position: absolute; bottom: -9px; right: -1px;
+    font-size: 7px; color: #555;
+  }
+  .rb-sep { width: 1px; }
+
+  /* ===== Ruler ===== */
+  .ruler-wrap { background: var(--chrome); border-bottom: 1px solid var(--border-light); flex-shrink: 0; }
+  .ruler {
+    height: 20px;
+    margin: 0 auto;
+    background:
+      repeating-linear-gradient(to right, #999 0 1px, transparent 1px 12px) bottom/100% 5px no-repeat,
+      repeating-linear-gradient(to right, #777 0 1px, transparent 1px 60px) bottom/100% 9px no-repeat,
+      #f5f2ea;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    position: relative;
+    cursor: default;
+  }
+  .ruler .margin-marker {
+    position: absolute; top: 2px;
+    width: 14px; height: 10px;
+    background: #e8e4da;
+    border: 1px solid #b0aca0;
+    font-size: 7px; color: #777; text-align: center; line-height: 10px;
+  }
+
+  /* ===== Editor area ===== */
+  .main-area {
+    flex: 1;
+    overflow: auto;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 18px 0 40px 0;
+  }
+  .page {
+    width: 816px; /* 8.5in @ 96dpi */
+    min-height: 1056px;
+    background: var(--page);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    padding: 96px 96px;
+    outline: none;
+    user-select: text;
+    font-family: Calibri, Carlito, "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    color: #111;
+  }
+  .page:focus { box-shadow: 0 2px 8px rgba(0,0,0,0.35), 0 0 0 1px var(--accent-soft); }
+  .page h1 { font-size: 28px; margin: 0 0 12px 0; line-height: 1.2; }
+  .page h2 { font-size: 21px; margin: 20px 0 10px 0; line-height: 1.25; }
+  .page h3 { font-size: 17px; margin: 16px 0 8px 0; }
+  .page p { margin: 0 0 10px 0; }
+  .page ul, .page ol { margin: 0 0 12px 0; padding-left: 28px; }
+  .page li { margin-bottom: 4px; }
+  .page blockquote {
+    margin: 12px 0; padding: 6px 16px;
+    border-left: 3px solid #bbb;
+    color: #444; font-style: italic;
+  }
+  .page pre {
+    background: #f4f4f4; border: 1px solid #ddd;
+    padding: 10px 14px; border-radius: 3px;
+    font-family: Consolas, monospace; font-size: 13px;
+    margin: 12px 0; white-space: pre-wrap;
+  }
+  .page code { font-family: Consolas, monospace; font-size: 13px; background: #f4f4f4; padding: 1px 4px; border-radius: 2px; }
+  .page pre code { background: none; padding: 0; }
+  .page hr { border: none; border-top: 1px solid #bbb; margin: 20px 0; }
+  .page img { max-width: 100%; }
+  .page a { color: #0563c1; text-decoration: underline; }
+  .page table { border-collapse: collapse; margin: 12px 0; }
+  .page th, .page td { border: 1px solid #999; padding: 6px 12px; font-size: 14px; }
+  .page th { background: #eee; font-weight: 600; }
+
+  /* ===== Source view ===== */
+  .source-view {
+    display: none;
+    width: 816px;
+    min-height: 1056px;
+    background: #1e1e1e;
+    color: #d4d4d4;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    padding: 32px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 13.5px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    outline: none;
+    user-select: text;
+    tab-size: 4;
+  }
+  .source-banner {
+    display: none;
+    background: #3a3a3a; color: #ddd;
+    padding: 4px 12px;
+    font-size: 11px;
+    text-align: center;
+    border-bottom: 1px solid #555;
+    flex-shrink: 0;
+  }
+  body.source-mode .page { display: none; }
+  body.source-mode .source-view { display: block; }
+  body.source-mode .source-banner { display: block; }
+  body.source-mode .ruler-wrap { display: none; }
+
+  /* ===== Status bar ===== */
+  .statusbar {
+    height: 24px;
+    background: var(--chrome);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    font-size: 11px;
+    color: #444;
+    padding: 0 4px;
+  }
+  .status-section {
+    padding: 0 12px;
+    border-right: 1px solid var(--border-light);
+    line-height: 24px;
+  }
+  .status-right { margin-left: auto; display: flex; align-items: center; }
+  .zoom-slider { width: 100px; accent-color: #555; height: 14px; }
+  .zoom-btn {
+    width: 20px; height: 20px; border: none; background: none;
+    font-size: 13px; cursor: pointer; color: #444; border-radius: 2px;
+  }
+  .zoom-btn:hover { background: #e0e0e0; }
+
+  /* ===== Toast ===== */
+  .toast {
+    position: fixed; bottom: 44px; left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    background: #333; color: #fff;
+    padding: 7px 16px; border-radius: 4px;
+    font-size: 12px;
+    opacity: 0; transition: opacity .18s, transform .18s;
+    pointer-events: none;
+    z-index: 99;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ===== View tab panel ===== */
+  .view-panel { display: none; }
+  body.view-tab .view-panel { display: flex; }
+  body.view-tab .home-panel { display: none; }
+
+  ::selection { background: #b4d7ff; }
+</style>
+</head>
+<body>
+
+  <!-- Title bar -->
+  <div class="titlebar">
+    <div class="app-icon">M</div>
+    <div class="title-text">welcome.md — Markdown Pad</div>
+    <div class="win-controls">
+      <div class="win-btn" title="Minimize">─</div>
+      <div class="win-btn" title="Maximize">□</div>
+      <div class="win-btn close" title="Close">✕</div>
+    </div>
+  </div>
+
+  <!-- Quick access toolbar -->
+  <div class="qat">
+    <div class="qat-btn" title="Save (Ctrl+S)" onclick="fake('Saved welcome.md')">💾</div>
+    <div class="qat-btn" title="Undo (Ctrl+Z)" onclick="exec('undo')">↩</div>
+    <div class="qat-btn" title="Redo (Ctrl+Y)" onclick="exec('redo')">↪</div>
+    <div class="qat-btn" title="Print" onclick="fake('Print dialog (mockup)')">🖨</div>
+    <div class="qat-btn" title="Toggle markdown source (Ctrl+M)" onclick="toggleSource()"></div>
+    <div class="qat-btn" title="Open a file… (mockup)" onclick="fake('File open dialog (mockup)')">📂</div>
+  </div>
+
+  <!-- Ribbon tabs -->
+  <div class="ribbon-tabs">
+    <div class="ribbon-tab active" id="tab-home" onclick="switchTab('home')">Home</div>
+    <div class="ribbon-tab" id="tab-view" onclick="switchTab('view')">View</div>
+  </div>
+
+  <!-- Ribbon: HOME -->
+  <div class="ribbon home-panel" id="panel-home">
+    <div class="rb-group">
+      <div class="rb-controls">
+        <button class="rb-btn big" title="Paste (Ctrl+V)" onclick="fake('Paste')"><span>📋</span><span class="lbl">Paste</span></button>
+        <div class="rb-col">
+          <button class="rb-btn" title="Cut (Ctrl+X)" onclick="exec('cut')">✂ Cut</button>
+          <button class="rb-btn" title="Copy (Ctrl+C)" onclick="exec('copy')">⧉ Copy</button>
+        </div>
+      </div>
+      <div class="rb-label">Clipboard</div>
+    </div>
+
+    <div class="rb-group">
+      <div class="rb-controls">
+        <div class="rb-col">
+          <div class="rb-row">
+            <select class="font-select" id="font-family" onchange="setFontFamily(this.value)" title="Font">
+              <option value="Calibri, Carlito, sans-serif">Calibri</option>
+              <option value="Georgia, serif">Georgia</option>
+              <option value="'Times New Roman', serif">Times New Roman</option>
+              <option value="Arial, sans-serif">Arial</option>
+              <option value="'Courier New', monospace">Courier New</option>
+              <option value="'Comic Sans MS', 'Comic Mono', cursive">Comic Sans MS</option>
+            </select>
+            <select class="size-select" id="font-size" onchange="setFontSize(this.value)" title="Font size">
+              <option>11</option><option>12</option><option>14</option>
+              <option selected>15</option><option>18</option><option>22</option><option>28</option>
+            </select>
+          </div>
+          <div class="rb-row">
+            <button class="rb-btn" title="Grow font" onclick="fontSizeDelta(1)">A▲</button>
+            <button class="rb-btn" title="Shrink font" onclick="fontSizeDelta(-1)">A▼</button>
+            <button class="rb-btn" id="b-bold" title="Bold (Ctrl+B)" onclick="exec('bold')"><span class="sym" style="font-weight:900">B</span></button>
+            <button class="rb-btn" id="b-italic" title="Italic (Ctrl+I)" onclick="exec('italic')"><span class="sym" style="font-style:italic">I</span></button>
+            <button class="rb-btn" id="b-underline" title="Underline (Ctrl+U)" onclick="exec('underline')"><span class="sym" style="text-decoration:underline">U</span></button>
+            <button class="rb-btn" id="b-strike" title="Strikethrough" onclick="exec('strikeThrough')"><span class="sym" style="text-decoration:line-through">S</span></button>
+            <button class="rb-btn" title="Code" onclick="toggleCode()"><span class="sym" style="font-family:Consolas,monospace;font-size:11px">&lt;/&gt;</span></button>
+            <button class="rb-btn" title="Text color" onclick="fake('Color palette — markdown stores content, not color. Colors are theme-level.')"><span class="color-swatch"></span></button>
+          </div>
+        </div>
+      </div>
+      <div class="rb-label">Font</div>
+    </div>
+
+    <div class="rb-group">
+      <div class="rb-controls">
+        <div class="rb-col">
+          <div class="rb-row">
+            <select class="font-select" onchange="formatBlock(this.value)" title="Paragraph style" style="width:110px">
+              <option value="p">Body text</option>
+              <option value="h1">Heading 1 — #</option>
+              <option value="h2">Heading 2 — ##</option>
+              <option value="h3">Heading 3 — ###</option>
+              <option value="blockquote">Quote — &gt;</option>
+              <option value="pre">Code block — ```</option>
+            </select>
+            <button class="rb-btn" id="b-ul" title="Bullets — -" onclick="exec('insertUnorderedList')">•≡</button>
+            <button class="rb-btn" id="b-ol" title="Numbered — 1." onclick="exec('insertOrderedList')">1≡</button>
+            <button class="rb-btn" title="Horizontal rule — ---" onclick="insertHTML('<hr>')">─</button>
+          </div>
+          <div class="rb-row">
+            <button class="rb-btn" id="b-justleft" title="Align left" onclick="exec('justifyLeft')">⯇</button>
+            <button class="rb-btn" id="b-justifycenter" title="Center" onclick="exec('justifyCenter')">≡</button>
+            <button class="rb-btn" id="b-justifyright" title="Align right" onclick="exec('justifyRight')">⯈</button>
+            <button class="rb-btn" title="Increase indent" onclick="exec('indent')">⇥</button>
+            <button class="rb-btn" title="Decrease indent" onclick="exec('outdent')">⇤</button>
+            <button class="rb-btn" title="Line spacing" onclick="fake('Line spacing 1.0 / 1.15 / 1.5 / 2.0')">☰ᵥ</button>
+          </div>
+        </div>
+      </div>
+      <div class="rb-label">Paragraph</div>
+    </div>
+
+    <div class="rb-group">
+      <div class="rb-controls">
+        <button class="rb-btn big" title="Insert picture" onclick="fake('Insert picture — stored next to the doc in assets/')"><span>🖼</span><span class="lbl">Picture</span></button>
+        <button class="rb-btn big" title="Insert link (Ctrl+K)" onclick="insertLink()"><span>🔗</span><span class="lbl">Link</span></button>
+        <button class="rb-btn big" title="Insert table" onclick="insertTable()"><span>▦</span><span class="lbl">Table</span></button>
+        <div class="rb-col">
+          <button class="rb-btn" title="Insert date & time" onclick="insertDate()">📅</button>
+          <button class="rb-btn" title="Insert symbol" onclick="fake('Symbol picker (mockup)')">Ω</button>
+        </div>
+      </div>
+      <div class="rb-label">Insert</div>
+    </div>
+
+    <div class="rb-group">
+      <div class="rb-controls">
+        <button class="rb-btn big" title="Find (Ctrl+F)" onclick="fake('Find & replace (mockup)')"><span>🔍</span><span class="lbl">Find</span></button>
+        <button class="rb-btn big" title="Select all (Ctrl+A)" onclick="exec('selectAll')"><span>▣</span><span class="lbl">Select</span></button>
+      </div>
+      <div class="rb-label">Editing</div>
+    </div>
+  </div>
+
+  <!-- Ribbon: VIEW -->
+  <div class="ribbon view-panel" id="panel-view">
+    <div class="rb-group">
+      <div class="rb-controls">
+        <button class="rb-btn big" title="Toggle markdown source view (Ctrl+M)" onclick="toggleSource()"><span id="src-toggle-icon">⌨</span><span class="lbl" id="src-toggle-label">Source</span></button>
+        <button class="rb-btn big" title="Zoom" onclick="fake('Zoom controls')"><span>🔍±</span><span class="lbl">Zoom</span></button>
+      </div>
+      <div class="rb-label">Views</div>
+    </div>
+    <div class="rb-group">
+      <div class="rb-controls">
+        <button class="rb-btn big" title="Show / hide ruler" onclick="fake('Ruler toggle')"><span>📏</span><span class="lbl">Ruler</span></button>
+        <button class="rb-btn big" title="Show / hide status bar" onclick="fake('Status bar toggle')"><span>⊞</span><span class="lbl">Status</span></button>
+      </div>
+      <div class="rb-label">Show</div>
+    </div>
+    <div class="rb-group">
+      <div class="rb-controls">
+        <button class="rb-btn big" title="Options" onclick="fake('Options: default font, autosave, markdown flavor (CommonMark + GFM)')"><span>⚙</span><span class="lbl">Options</span></button>
+      </div>
+      <div class="rb-label">Options</div>
+    </div>
+  </div>
+
+  <!-- Ruler -->
+  <div class="ruler-wrap">
+    <div class="ruler" style="width:816px">
+      <div class="margin-marker" style="left:0">⚑</div>
+      <div class="margin-marker" style="right:0">⚑</div>
+    </div>
+  </div>
+
+  <div class="source-banner">Markdown source — the real file on disk looks exactly like this. Click <b>Source</b> again (or Ctrl+M) to return to the page.</div>
+
+  <!-- Editor -->
+  <div class="main-area">
+    <div class="page" id="page" contenteditable="true" spellcheck="true"></div>
+    <div class="source-view" id="source" contenteditable="true" spellcheck="false"></div>
+  </div>
+
+  <!-- Status bar -->
+  <div class="statusbar">
+    <div class="status-section" id="status-pos">Page 1 of 1</div>
+    <div class="status-section" id="status-words">0 words</div>
+    <div class="status-section" id="status-chars">0 characters</div>
+    <div class="status-section" style="border-right:none">English (US)</div>
+    <div class="status-right">
+      <button class="zoom-btn" onclick="zoom(-10)">−</button>
+      <input type="range" class="zoom-slider" id="zoom" min="50" max="200" value="100" oninput="applyZoom(this.value)">
+      <button class="zoom-btn" onclick="zoom(10)">+</button>
+      <div class="status-section" id="status-zoom" style="border-left:1px solid var(--border-light); border-right:none">100%</div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+const page = document.getElementById('page');
+const source = document.getElementById('source');
+let sourceMode = false;
+
+/* ---------- sample document (markdown, rendered on load) ---------- */
+const SAMPLE_MD = `# Welcome to Markdown Pad
+
+This document is a **real Markdown file**. What you see is the formatted page — but the file on disk is plain, portable Markdown that opens in *any* editor.
+
+## Why this feels different
+
+Most markdown apps split your screen in two: syntax on the left, preview on the right. Markdown Pad has one page, like the word processor you grew up with. You type, it renders, and the markdown stays clean underneath.
+
+> Everything should be made as simple as possible, but not simpler.
+
+## What you can do right now
+
+1. Select some text and click **B**, *I*, or <u>U</u> in the ribbon
+2. Change the paragraph style dropdown to make this line a Heading 2
+3. Press **Ctrl+M** (or View → Source) to see the actual file contents
+4. Toggle back and watch your edits round-trip perfectly
+
+- Bold is stored as \`**double asterisks**\`
+- Headings are stored as \`##\` hashes
+- Links are stored as \`[text](url)\`
+- Lists stay lists, quotes stay quotes
+
+## A small table
+
+| Feature | WordPad | Markdown Pad |
+|---|---|---|
+| Native file format | .doc / .rtf | **.md** |
+| Opens anywhere | No | Yes |
+| Ribbon toolbar | Yes | Yes |
+
+---
+
+The ribbon, the ruler, the white page, the zoom slider in the corner — it is all here. The only thing that changed is the format underneath: the most durable document format on earth.
+
+*Last edited: <span class="inserted-date">September 18, 2026</span>*`;
+
+/* ---------- markdown -> html (mockup-grade) ---------- */
+function mdToHtml(md) {
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const lines = md.split('\n');
+  let html = '', inUl = false, inOl = false, inQuote = false, inCode = false, para = [];
+
+  const inline = t => {
+    t = esc(t);
+    t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
+    t = t.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+    t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    t = t.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    t = t.replace(/~~([^~]+)~~/g, '<s>$1</s>');
+    t = t.replace(/<u>/g, '<u>').replace(/<\/u>/g, '</u>');
+    t = t.replace(/&lt;u&gt;/g, '<u>').replace(/&lt;\/u&gt;/g, '</u>');
+    t = t.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    return t;
+  };
+
+  const flush = () => { if (para.length) { html += '<p>' + inline(para.join(' ')) + '</p>'; para = []; } };
+  const closeLists = () => {
+    if (inUl) { html += '</ul>'; inUl = false; }
+    if (inOl) { html += '</ol>'; inOl = false; }
+    if (inQuote) { html += '</blockquote>'; inQuote = false; }
+  };
+
+  for (const raw of lines) {
+    const line = raw; // keep spacing inside code blocks
+    if (inCode) {
+      if (/^```/.test(line.trim())) { html += '</code></pre>'; inCode = false; }
+      else html += esc(line) + '\n';
+      continue;
+    }
+    const t = line.trim();
+    if (/^```/.test(t)) { flush(); closeLists(); html += '<pre><code>'; inCode = true; continue; }
+    if (t === '') { flush(); closeLists(); continue; }
+    let m;
+    if ((m = t.match(/^(#{1,3})\s+(.*)/))) { flush(); closeLists(); html += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; continue; }
+    if (/^(-{3,}|\*{3,})$/.test(t)) { flush(); closeLists(); html += '<hr>'; continue; }
+    if ((m = t.match(/^>\s?(.*)/))) { flush(); if (!inQuote) { closeLists(); html += '<blockquote>'; inQuote = true; } html += inline(m[1]) + '<br>'; continue; }
+    if ((m = t.match(/^[-*]\s+(.*)/))) { flush(); if (inOl) { html += '</ol>'; inOl = false; } if (!inUl) { closeLists(); html += '<ul>'; inUl = true; } html += '<li>' + inline(m[1]) + '</li>'; continue; }
+    if ((m = t.match(/^\d+\.\s+(.*)/))) { flush(); if (inUl) { html += '</ul>'; inUl = false; } if (!inOl) { closeLists(); html += '<ol>'; inOl = true; } html += '<li>' + inline(m[1]) + '</li>'; continue; }
+    para.push(t);
+  }
+  if (inCode) html += '</code></pre>';
+  flush(); closeLists();
+  return html;
+}
+
+/* ---------- html -> markdown (mockup-grade serializer) ---------- */
+function htmlToMd(root) {
+  function inline(node) {
+    let out = '';
+    node.childNodes.forEach(n => {
+      if (n.nodeType === 3) { out += n.textContent; return; }
+      if (n.nodeType !== 1) return;
+      const tag = n.tagName.toLowerCase();
+      const inner = inline(n);
+      if (tag === 'strong' || tag === 'b') out += `**${inner}**`;
+      else if (tag === 'em' || tag === 'i') out += `*${inner}*`;
+      else if (tag === 'u') out += `<u>${inner}</u>`;
+      else if (tag === 's' || tag === 'strike' || tag === 'del') out += `~~${inner}~~`;
+      else if (tag === 'code') out += '`' + inner + '`';
+      else if (tag === 'a') out += `[${inner}](${n.getAttribute('href') || '#'})`;
+      else if (tag === 'br') out += '\n';
+      else out += inner;
+    });
+    return out;
+  }
+
+  function block(node, depth) {
+    let out = '';
+    node.childNodes.forEach(n => {
+      if (n.nodeType === 3) { const t = n.textContent.trim(); if (t) out += t + '\n\n'; return; }
+      if (n.nodeType !== 1) return;
+      const tag = n.tagName.toLowerCase();
+      if (tag === 'h1') out += `# ${inline(n)}\n\n`;
+      else if (tag === 'h2') out += `## ${inline(n)}\n\n`;
+      else if (tag === 'h3') out += `### ${inline(n)}\n\n`;
+      else if (tag === 'p') { const t = inline(n).trim(); if (t) out += t + '\n\n'; }
+      else if (tag === 'blockquote') out += inline(n).split('\n').map(l => '> ' + l.replace(/<br>\s*/g,'')).join('\n') + '\n\n';
+      else if (tag === 'pre') out += '```\n' + n.textContent + '\n```\n\n';
+      else if (tag === 'ul' || tag === 'ol') {
+        let i = 1;
+        n.querySelectorAll(':scope > li').forEach(li => {
+          const marker = tag === 'ul' ? '-' : (i++ + '.');
+          out += `${marker} ${inline(li).trim()}\n`;
+        });
+        out += '\n';
+      }
+      else if (tag === 'hr') out += '---\n\n';
+      else if (tag === 'table') out += tableToMd(n) + '\n';
+      else if (tag === 'div') out += block(n, depth);
+      else { const t = inline(n).trim(); if (t) out += t + '\n\n'; }
+    });
+    return out;
+  }
+
+  function tableToMd(tbl) {
+    const rows = [...tbl.querySelectorAll('tr')];
+    if (!rows.length) return '';
+    const cells = r => [...r.querySelectorAll('th,td')].map(c => inline(c).trim());
+    let md = '| ' + cells(rows[0]).join(' | ') + ' |\n';
+    md += '|' + cells(rows[0]).map(() => '---').join('|') + '|\n';
+    rows.slice(1).forEach(r => { md += '| ' + cells(r).join(' | ') + ' |\n'; });
+    return md;
+  }
+
+  return block(root, 0).replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
+}
+
+/* ---------- load sample ---------- */
+function loadSample() {
+  page.innerHTML = mdToHtml(SAMPLE_MD);
+  syncSourceFromPage();
+}
+function syncSourceFromPage() {
+  if (document.activeElement === source) return;
+  source.textContent = htmlToMd(page);
+}
+
+/* ---------- source toggle ---------- */
+function toggleSource() {
+  if (!sourceMode) {
+    syncSourceFromPage();
+    sourceMode = true;
+    document.body.classList.add('source-mode');
+  } else {
+    // parse edited source back into the page
+    page.innerHTML = mdToHtml(source.textContent);
+    sourceMode = false;
+    document.body.classList.remove('source-mode');
+    updateCounts();
+  }
+  document.getElementById('src-toggle-label').textContent = sourceMode ? 'Page' : 'Source';
+  document.getElementById('src-toggle-icon').textContent = sourceMode ? '📄' : '⌨';
+}
+
+/* ---------- exec commands ---------- */
+function exec(cmd, val) {
+  if (sourceMode) return fake('Formatting applies to the page view');
+  page.focus();
+  document.execCommand(cmd, false, val || null);
+  syncSourceFromPage();
+  refreshButtonStates();
+}
+function formatBlock(tag) { exec('formatBlock', tag === 'pre' ? 'pre' : tag); }
+function setFontFamily(f) {
+  if (sourceMode) return fake('Fonts are theme-level in markdown');
+  page.focus();
+  document.execCommand('fontName', false, f);
+  syncSourceFromPage();
+}
+function setFontSize(v) {
+  if (sourceMode) return fake('Font sizes are theme-level in markdown');
+  page.focus();
+  // execCommand fontSize uses 1-7; approximate with px via span
+  document.execCommand('fontSize', false, '4');
+  const sel = window.getSelection();
+  // upgrade to exact px via CSS on the page for the mockup
+  syncSourceFromPage();
+}
+function fontSizeDelta(dir) {
+  const sizes = [11,12,14,15,18,22,28];
+  const sel = document.getElementById('font-size');
+  let i = sizes.indexOf(parseInt(sel.value)) ;
+  if (i < 0) i = 3;
+  i = Math.min(Math.max(i + dir, 0), sizes.length - 1);
+  sel.value = sizes[i];
+  setFontSize(sizes[i]);
+}
+function toggleCode() {
+  const sel = window.getSelection();
+  if (!sel.rangeCount || sel.isCollapsed) return fake('Select some text first');
+  const text = sel.toString();
+  document.execCommand('insertHTML', false, '<code>' + text.replace(/</g,'&lt;') + '</code>');
+  syncSourceFromPage();
+}
+function insertHTML(html) { exec('insertHTML', html); }
+function insertLink() {
+  const url = prompt('Link URL:', 'https://');
+  if (!url) return;
+  const sel = window.getSelection();
+  const text = sel.isCollapsed ? url.replace(/^https?:\/\//,'') : sel.toString();
+  exec('insertHTML', `<a href="${url}">${text.replace(/</g,'&lt;')}</a>`);
+}
+function insertTable() {
+  exec('insertHTML',
+    '<table><tr><th>Column A</th><th>Column B</th></tr><tr><td>—</td><td>—</td></tr><tr><td>—</td><td>—</td></tr></table><p><br></p>');
+}
+function insertDate() {
+  const d = new Date().toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' });
+  exec('insertHTML', d);
+}
+function fake(msg) { toast(msg); }
+
+/* ---------- toolbar state ---------- */
+function refreshButtonStates() {
+  if (sourceMode) return;
+  const map = { bold:'b-bold', italic:'b-italic', underline:'b-underline', strikeThrough:'b-strike', insertUnorderedList:'b-ul', insertOrderedList:'b-ol', justifyLeft:'b-justleft', justifyCenter:'b-justifycenter', justifyRight:'b-justifyright' };
+  for (const [cmd, id] of Object.entries(map)) {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('on', document.queryCommandState(cmd));
+  }
+}
+document.addEventListener('selectionchange', () => {
+  const sel = window.getSelection();
+  if (sel.anchorNode && page.contains(sel.anchorNode)) refreshButtonStates();
+});
+
+/* ---------- counts ---------- */
+function updateCounts() {
+  const text = page.innerText.trim();
+  const words = text ? text.split(/\s+/).length : 0;
+  document.getElementById('status-words').textContent = words.toLocaleString() + ' words';
+  document.getElementById('status-chars').textContent = text.length.toLocaleString() + ' characters';
+}
+page.addEventListener('input', () => { updateCounts(); syncSourceFromPage(); });
+
+/* ---------- tabs / zoom ---------- */
+function switchTab(t) {
+  document.body.classList.toggle('view-tab', t === 'view');
+  document.getElementById('tab-home').classList.toggle('active', t === 'home');
+  document.getElementById('tab-view').classList.toggle('active', t === 'view');
+}
+function applyZoom(v) {
+  v = parseInt(v);
+  page.style.zoom = v / 100;
+  source.style.zoom = v / 100;
+  document.querySelector('.ruler').style.width = (816 * v / 100) + 'px';
+  document.getElementById('status-zoom').textContent = v + '%';
+}
+function zoom(d) {
+  const el = document.getElementById('zoom');
+  el.value = Math.min(Math.max(parseInt(el.value) + d, 50), 200);
+  applyZoom(el.value);
+}
+
+/* ---------- toast ---------- */
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && !e.shiftKey && !e.altKey) {
+    const k = e.key.toLowerCase();
+    if (k === 'm') { e.preventDefault(); toggleSource(); }
+    if (k === 's') { e.preventDefault(); toast('Saved welcome.md — plain markdown, anywhere'); }
+  }
+});
+
+loadSample();
+updateCounts();
+</script>
+</body>
+</html>

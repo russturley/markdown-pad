@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Markdown Pad</title>
+    <script type="module" src="/src/main.ts" defer></script>
+  </head>
+  <body>
+
+  <!-- Quick access toolbar -->
+  <div class="qat">
+    <div class="qat-btn" id="qat-save" title="Save (Ctrl+S)">💾</div>
+    <div class="qat-btn" id="qat-undo" title="Undo (Ctrl+Z)">↩</div>
+    <div class="qat-btn" id="qat-redo" title="Redo (Ctrl+Y)">↪</div>
+    <div class="qat-btn" id="qat-source" title="Toggle markdown source (Ctrl+M)"></div>
+    <div class="qat-btn" id="qat-open" title="Open a file…">📂</div>
+    <div class="qat-btn" id="qat-new" title="New document">✚</div>
+  </div>
+
+  <!-- Ribbon tabs -->
+  <div class="ribbon-tabs">
+    <div class="ribbon-tab active" id="tab-home">Home</div>
+    <div class="ribbon-tab" id="tab-view">View</div>
+  </div>
+
+  <!-- Ribbon: HOME -->
+  <div class="ribbon home-panel" id="panel-home">
+    <div class="rb-group">
+      <div class="rb-controls">
+        <button class="rb-btn big" id="btn-paste" title="Paste (Ctrl+V)"><span>📋</span><span class="lbl">Paste</span></button>
+        <div class="rb-col">
+          <button class="rb-btn" id="btn-cut" title="Cut (Ctrl+X)">✂ Cut</button>
+          <button class="rb-btn" id="btn-copy" title="Copy (Ctrl+C)">⧉ Copy</button>
+        </div>
+      </div>
+      <div class="rb-label">Clipboard</div>
+    </div>
+
+    <div class="rb-group">
+      <div class="rb-controls">
+        <div class="rb-col">
+          <div class="rb-row">
+            <select class="font-select" id="font-family" title="Font (theme-level)">
+              <option value="Calibri, Carlito, sans-serif">Calibri</option>
+              <option value="Georgia, serif">Georgia</option>
+              <option value="'Times New Roman', serif">Times New Roman</option>
+              <option value="Arial, sans-serif">Arial</option>
+              <option value="'Courier New', monospace">Courier New</option>
+              <option value="'Comic Sans MS', 'Comic Mono', cursive">Comic Sans MS</option>
+            </select>
+            <select class="size-select" id="font-size" title="Base size (theme-level)">
+              <option>12</option><option>13</option><option>14</option>
+              <option selected>15</option><option>16</option><option>18</option><option>20</option>
+            </select>
+          </div>
+          <div class="rb-row">
+            <button class="rb-btn" id="btn-grow" title="Grow base size">A▲</button>
+            <button class="rb-btn" id="btn-shrink" title="Shrink base size">A▼</button>
+            <button class="rb-btn" id="btn-bold" title="Bold (Ctrl+B)"><span class="sym" style="font-weight:900">B</span></button>
+            <button class="rb-btn" id="btn-italic" title="Italic (Ctrl+I)"><span class="sym" style="font-style:italic">I</span></button>
+            <button class="rb-btn" id="btn-underline" title="Underline (Ctrl+U)"><span class="sym" style="text-decoration:underline">U</span></button>
+            <button class="rb-btn" id="btn-strike" title="Strikethrough"><span class="sym" style="text-decoration:line-through">S</span></button>
+            <button class="rb-btn" id="btn-code" title="Inline code"><span class="sym" style="font-family:Consolas,monospace;font-size:11px">&lt;/&gt;</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="rb-label">Font</div>
+    </div>
+
+    <div class="rb-group">
+      <div class="rb-controls">
+        <div class="rb-col">
+          <div class="rb-row">
+            <select class="font-select" id="para-style" title="Paragraph style" style="width:120px">
+              <option value="p">Body text</option>
+              <option value="h1">Heading 1 — #</option>
+              <option value="h2">Heading 2 — ##</option>
+              <option value="h3">Heading 3 — ###</option>
+              <option value="blockquote">Quote — &gt;</option>
+              <option value="pre">Code block — ```</option>
+            </select>
+            <button class="rb-btn" id="btn-ul" title="Bullets — -">•≡</button>
+            <button class="rb-btn" id="btn-ol" title="Numbered — 1.">1≡</button>
+            <button class="rb-btn" id="btn-hr" title="Horizontal rule — ---">─</button>
+          </div>
+          <div class="rb-row">
+            <button class="rb-btn" id="btn-align-left" title="Align left">⯇</button>
+            <button class="rb-btn" id="btn-align-center" title="Center">≡</button>
+            <button class="rb-btn" id="btn-align-right" title="Align right">⯈</button>
+            <button class="rb-btn" id="btn-undo2" title="Undo">↩</button>
+            <button class="rb-btn" id="btn-redo2" title="Redo">↪</button>
+          </div>
+        </div>
+      </div>
+      <div class="rb-label">Paragraph</div>
+    </div>
+
+    <div class="rb-group">
+      <div class="rb-controls">
+        <button class="rb-btn big" id="btn-image" title="Insert picture"><span>🖼</span><span class="lbl">Picture</span></button>
+        <button class="rb-btn big" id="btn-link" title="Insert link (Ctrl+K)"><span>🔗</span><span class="lbl">Link</span></button>
+        <button class="rb-btn big" id="btn-table" title="Insert table"><span>▦</span><span class="lbl">Table</span></button>
+        <div class="rb-col">
+          <button class="rb-btn" id="btn-date" title="Insert date & time">📅</button>
+          <button class="rb-btn" id="btn-clear" title="Clear formatting">⌫</button>
+        </div>
+      </div>
+      <div class="rb-label">Insert</div>
+    </div>
+
+    <div class="rb-group">
+      <div class="rb-controls">
+        <button class="rb-btn big" id="btn-save" title="Save (Ctrl+S)"><span>💾</span><span class="lbl">Save</span></button>
+        <button class="rb-btn big" id="btn-saveas" title="Save as…"><span>💾₊</span><span class="lbl">Save As</span></button>
+        <button class="rb-btn big" id="btn-selectall" title="Select all (Ctrl+A)"><span>▣</span><span class="lbl">Select</span></button>
+      </div>
+      <div class="rb-label">File</div>
+    </div>
+  </div>
+
+  <!-- Ribbon: VIEW -->
+  <div class="ribbon view-panel" id="panel-view">
+    <div class="rb-group">
+      <div class="rb-controls">
+        <button class="rb-btn big" id="btn-source" title="Toggle markdown source view (Ctrl+M)"><span id="src-toggle-icon">⌨</span><span class="lbl" id="src-toggle-label">Source</span></button>
+      </div>
+      <div class="rb-label">Views</div>
+    </div>
+    <div class="rb-group">
+      <div class="rb-controls">
+        <button class="rb-btn big" id="btn-ruler" title="Show / hide ruler"><span>📏</span><span class="lbl">Ruler</span></button>
+        <button class="rb-btn big" id="btn-statusbar" title="Show / hide status bar"><span>⊞</span><span class="lbl">Status</span></button>
+      </div>
+      <div class="rb-label">Show</div>
+    </div>
+    <div class="rb-group">
+      <div class="rb-controls">
+        <button class="rb-btn big" id="btn-about" title="About Markdown Pad"><span>ℹ</span><span class="lbl">About</span></button>
+      </div>
+      <div class="rb-label">Help</div>
+    </div>
+  </div>
+
+  <!-- Ruler -->
+  <div class="ruler-wrap" id="ruler-wrap">
+    <div class="ruler" id="ruler">
+      <div class="margin-marker" style="left:0">⚑</div>
+      <div class="margin-marker" style="right:0">⚑</div>
+    </div>
+  </div>
+
+  <div class="source-banner" id="source-banner">Markdown source — the real file on disk looks exactly like this. Click <b>Source</b> again (or Ctrl+M) to return to the page.</div>
+
+  <!-- Editor -->
+  <div class="main-area" id="main-area">
+    <div class="page" id="page"></div>
+    <div class="source-view" id="source" contenteditable="true" spellcheck="false"></div>
+  </div>
+
+  <!-- Status bar -->
+  <div class="statusbar" id="statusbar">
+    <div class="status-section" id="status-file">Untitled.md</div>
+    <div class="status-section" id="status-words">0 words</div>
+    <div class="status-section" id="status-chars">0 characters</div>
+    <div class="status-right">
+      <button class="zoom-btn" id="zoom-out">−</button>
+      <input type="range" class="zoom-slider" id="zoom" min="50" max="200" value="100" />
+      <button class="zoom-btn" id="zoom-in">+</button>
+      <div class="status-section" id="status-zoom">100%</div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  </body>
+</html>

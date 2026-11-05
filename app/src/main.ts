@@ -1,0 +1,409 @@
+// Markdown Pad — editor core
+// TipTap + first-party markdown serialization, WordPad chrome wiring,
+// file open/save through Tauri commands.
+
+import { Editor } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
+import Image from "@tiptap/extension-image";
+import { Table } from "@tiptap/extension-table";
+import { TableRow } from "@tiptap/extension-table-row";
+import { TableCell } from "@tiptap/extension-table-cell";
+import { TableHeader } from "@tiptap/extension-table-header";
+import TextAlign from "@tiptap/extension-text-align";
+import { Markdown } from "@tiptap/markdown";
+import { invoke } from "@tauri-apps/api/core";
+import { open, save } from "@tauri-apps/plugin-dialog";
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
+  document.getElementById(id) as T;
+
+let editor: Editor;
+let sourceMode = false;
+let currentPath: string | null = null;
+let savedMarkdown = "";
+let dirty = false;
+
+const SIZES = [12, 13, 14, 15, 16, 18, 20];
+
+/* ---------------- serialization ---------------- */
+
+function toMarkdown(): string {
+  return editor.getMarkdown();
+}
+
+function fromMarkdown(md: string) {
+  editor.commands.setContent(md, { contentType: "markdown" });
+}
+
+/* ---------------- state / status bar ---------------- */
+
+function fileName(): string {
+  if (!currentPath) return "Untitled.md";
+  const parts = currentPath.replace(/\\/g, "/").split("/");
+  return parts[parts.length - 1];
+}
+
+function refreshTitle() {
+  const star = dirty ? " •" : "";
+  document.title = `${fileName()}${star} — Markdown Pad`;
+  $("status-file").textContent = fileName() + (dirty ? " (unsaved)" : "");
+}
+
+function markDirty() {
+  const md = toMarkdown();
+  dirty = md !== savedMarkdown;
+  refreshTitle();
+  updateCounts();
+}
+
+function updateCounts() {
+  const text = editor.getText().trim();
+  const words = text ? text.split(/\s+/).length : 0;
+  $("status-words").textContent = `${words.toLocaleString()} words`;
+  $("status-chars").textContent = `${text.length.toLocaleString()} characters`;
+}
+
+/* ---------------- source toggle ---------------- */
+
+function syncSourceFromEditor() {
+  if (document.activeElement === $("source")) return;
+  $("source").textContent = toMarkdown();
+}
+
+function toggleSource() {
+  if (!sourceMode) {
+    syncSourceFromEditor();
+    sourceMode = true;
+    document.body.classList.add("source-mode");
+    $("src-toggle-label").textContent = "Page";
+    $("src-toggle-icon").textContent = "📄";
+    $("source").focus();
+  } else {
+    try {
+      fromMarkdown($("source").textContent || "");
+    } catch (e) {
+      toast("Could not parse markdown: " + e);
+      return;
+    }
+    sourceMode = false;
+    document.body.classList.remove("source-mode");
+    $("src-toggle-label").textContent = "Source";
+    $("src-toggle-icon").textContent = "⌨";
+    editor.commands.focus("end");
+    markDirty();
+  }
+}
+
+/* ---------------- file operations ---------------- */
+
+async function openFile() {
+  const path = await open({
+    multiple: false,
+    filters: [{ name: "Markdown", extensions: ["md", "markdown", "txt"] }],
+  });
+  if (!path) return;
+  const contents = await invoke<string>("read_text_file", { path: path as string });
+  fromMarkdown(contents);
+  currentPath = path as string;
+  savedMarkdown = toMarkdown();
+  dirty = false;
+  refreshTitle();
+  updateCounts();
+  toast(`Opened ${fileName()}`);
+}
+
+async function saveFileAs() {
+  const path = await save({
+    defaultPath: currentPath ?? "Untitled.md",
+    filters: [{ name: "Markdown", extensions: ["md"] }],
+  });
+  if (!path) return;
+  currentPath = path as string;
+  await writeFile();
+}
+
+async function writeFile() {
+  if (!currentPath) return saveFileAs();
+  const md = toMarkdown();
+  await invoke("write_text_file", { path: currentPath, contents: md });
+  savedMarkdown = md;
+  dirty = false;
+  refreshTitle();
+  toast(`Saved ${fileName()} — plain markdown, opens anywhere`);
+}
+
+function newDocument() {
+  editor.commands.clearContent();
+  currentPath = null;
+  savedMarkdown = "";
+  dirty = false;
+  refreshTitle();
+  updateCounts();
+  toast("New document");
+}
+
+/* ---------------- toast ---------------- */
+
+let toastTimer: number | undefined;
+function toast(msg: string) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+/* ---------------- toolbar ---------------- */
+
+function chain() {
+  return editor.chain().focus();
+}
+
+function refreshButtonStates() {
+  const active = (id: string, on: boolean) => $(id).classList.toggle("on", on);
+  active("btn-bold", editor.isActive("bold"));
+  active("btn-italic", editor.isActive("italic"));
+  active("btn-underline", editor.isActive("underline"));
+  active("btn-strike", editor.isActive("strike"));
+  active("btn-code", editor.isActive("code"));
+  active("btn-ul", editor.isActive("bulletList"));
+  active("btn-ol", editor.isActive("orderedList"));
+  active("btn-align-left", editor.isActive({ textAlign: "left" }));
+  active("btn-align-center", editor.isActive({ textAlign: "center" }));
+  active("btn-align-right", editor.isActive({ textAlign: "right" }));
+  const para = $("para-style") as HTMLSelectElement;
+  if (editor.isActive("blockquote")) para.value = "blockquote";
+  else if (editor.isActive("codeBlock")) para.value = "pre";
+  else if (editor.isActive("heading", { level: 1 })) para.value = "h1";
+  else if (editor.isActive("heading", { level: 2 })) para.value = "h2";
+  else if (editor.isActive("heading", { level: 3 })) para.value = "h3";
+  else para.value = "p";
+}
+
+function wireToolbar() {
+  const on = (id: string, fn: () => void) => {
+    const el = $(id);
+    if (!el) {
+      console.warn("missing toolbar element #" + id);
+      return;
+    }
+    el.addEventListener("click", fn);
+  };
+  on("btn-bold", () => chain().toggleBold().run());
+  on("btn-italic", () => chain().toggleItalic().run());
+  on("btn-underline", () => chain().toggleUnderline().run());
+  on("btn-strike", () => chain().toggleStrike().run());
+  on("btn-code", () => chain().toggleCode().run());
+  on("btn-ul", () => chain().toggleBulletList().run());
+  on("btn-ol", () => chain().toggleOrderedList().run());
+  on("btn-hr", () => chain().setHorizontalRule().run());
+  on("btn-align-left", () => chain().setTextAlign("left").run());
+  on("btn-align-center", () => chain().setTextAlign("center").run());
+  on("btn-align-right", () => chain().setTextAlign("right").run());
+  on("qat-undo", () => chain().undo().run());
+  on("btn-undo2", () => chain().undo().run());
+  on("qat-redo", () => chain().redo().run());
+  on("btn-redo2", () => chain().redo().run());
+  on("btn-table", () =>
+    chain().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()
+  );
+  on("btn-date", () => {
+    const d = new Date().toLocaleDateString("en-US", {
+      year: "numeric", month: "long", day: "numeric",
+    });
+    chain().insertContent(d).run();
+  });
+  on("btn-clear", () => chain().unsetAllMarks().clearNodes().run());
+  on("btn-selectall", () => chain().selectAll().run());
+  on("btn-source", toggleSource);
+  on("qat-source", toggleSource);
+  on("btn-save", writeFile);
+  on("qat-save", writeFile);
+  on("btn-saveas", saveFileAs);
+  on("qat-open", openFile);
+  on("qat-new", newDocument);
+  on("btn-about", () =>
+    toast("Markdown Pad v0.1 — WYSIWYG editing, markdown files on disk")
+  );
+  on("btn-ruler", () => document.body.classList.toggle("hide-ruler"));
+  on("btn-statusbar", () => document.body.classList.toggle("hide-status"));
+  on("btn-paste", async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      chain().insertContent(text).run();
+    } catch {
+      toast("Use Ctrl+V to paste");
+    }
+  });
+  on("btn-cut", () => document.execCommand("cut"));
+  on("btn-copy", () => document.execCommand("copy"));
+
+  $("btn-link").addEventListener("click", () => {
+    const url = window.prompt("Link URL:", "https://");
+    if (!url) return;
+    chain().extendMarkRange("link").setLink({ href: url }).run();
+  });
+
+  $("btn-image").addEventListener("click", async () => {
+    const url = window.prompt("Image URL or file path:", "");
+    if (!url) return;
+    chain().setImage({ src: url }).run();
+  });
+
+  $("para-style").addEventListener("change", (e) => {
+    const v = (e.target as HTMLSelectElement).value;
+    if (v === "p") chain().setParagraph().run();
+    else if (v === "pre") chain().setCodeBlock().run();
+    else if (v === "blockquote") chain().setBlockquote().run();
+    else chain().toggleHeading({ level: Number(v[1]) as 1 | 2 | 3 }).run();
+    editor.commands.focus();
+  });
+
+  const fontSelect = $("font-family") as HTMLSelectElement;
+  const sizeSelect = $("font-size") as HTMLSelectElement;
+  const applyTheme = () => {
+    const page = $("page");
+    page.style.fontFamily = fontSelect.value;
+    page.style.fontSize = sizeSelect.value + "px";
+  };
+  fontSelect.addEventListener("change", () => {
+    applyTheme();
+    toast("Font is theme-level — markdown stores content, not styling");
+  });
+  $("btn-grow").addEventListener("click", () => stepSize(1));
+  $("btn-shrink").addEventListener("click", () => stepSize(-1));
+  sizeSelect.addEventListener("change", applyTheme);
+
+  function stepSize(dir: number) {
+    const cur = Number(sizeSelect.value);
+    let i = SIZES.indexOf(cur);
+    if (i < 0) i = SIZES.indexOf(15);
+    i = Math.min(Math.max(i + dir, 0), SIZES.length - 1);
+    sizeSelect.value = String(SIZES[i]);
+    applyTheme();
+  }
+
+  /* ribbon tabs */
+  const switchTab = (t: "home" | "view") => {
+    document.body.classList.toggle("view-tab", t === "view");
+    $("tab-home").classList.toggle("active", t === "home");
+    $("tab-view").classList.toggle("active", t === "view");
+  };
+  $("tab-home").addEventListener("click", () => switchTab("home"));
+  $("tab-view").addEventListener("click", () => switchTab("view"));
+
+  /* zoom */
+  const zoomInput = $("zoom") as HTMLInputElement;
+  const applyZoom = () => {
+    const v = Number(zoomInput.value);
+    $("page").style.zoom = String(v / 100);
+    $("source").style.zoom = String(v / 100);
+    $("ruler").style.width = `${816 * (v / 100)}px`;
+    $("status-zoom").textContent = `${v}%`;
+  };
+  zoomInput.addEventListener("input", applyZoom);
+  $("zoom-in").addEventListener("click", () => {
+    zoomInput.value = String(Math.min(Number(zoomInput.value) + 10, 200));
+    applyZoom();
+  });
+  $("zoom-out").addEventListener("click", () => {
+    zoomInput.value = String(Math.max(Number(zoomInput.value) - 10, 50));
+    applyZoom();
+  });
+
+  /* source view edits parse back on toggle — handled in toggleSource */
+  $("source").addEventListener("blur", () => {
+    if (sourceMode) {
+      try {
+        fromMarkdown($("source").textContent || "");
+        markDirty();
+      } catch {
+        /* keep page as-is; parse errors surface on toggle */
+      }
+    }
+  });
+}
+
+/* ---------------- keyboard ---------------- */
+
+function wireKeyboard() {
+  document.addEventListener("keydown", (e) => {
+    if (!e.ctrlKey || e.shiftKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === "m") {
+      e.preventDefault();
+      toggleSource();
+    } else if (k === "s") {
+      e.preventDefault();
+      void writeFile();
+    } else if (k === "o") {
+      e.preventDefault();
+      void openFile();
+    }
+  });
+}
+
+/* ---------------- boot ---------------- */
+
+const WELCOME_MD = `# Welcome to Markdown Pad
+
+This document is a **real Markdown file**. What you see is the formatted page — but the file on disk is plain, portable Markdown that opens in *any* editor.
+
+## Try it
+
+1. Select some text and click **B**, *I*, or U in the ribbon
+2. Change the paragraph dropdown to make this line a Heading 2
+3. Press **Ctrl+M** to see the actual file contents
+4. Press **Ctrl+S** to save it as a real .md file on disk
+
+- Bold is stored as \`**double asterisks**\`
+- Headings are stored as \`##\` hashes
+- Links are stored as \`[text](url)\`
+
+> Every word processor should have saved as plain text all along.
+
+| Feature | WordPad | Markdown Pad |
+| --- | --- | --- |
+| Native file format | .doc / .rtf | **.md** |
+| Opens anywhere | No | Yes |
+`;
+
+window.addEventListener("DOMContentLoaded", () => {
+  editor = new Editor({
+    element: $("page"),
+    extensions: [
+      StarterKit,
+      Image,
+      TextAlign,
+      Table.configure({ resizable: true }),
+      TableRow,
+      TableCell,
+      TableHeader,
+      Markdown,
+    ],
+    content: WELCOME_MD,
+    contentType: "markdown",
+    onUpdate: () => markDirty(),
+    onSelectionUpdate: refreshButtonStates,
+    onTransaction: refreshButtonStates,
+  });
+
+  // theme-level font controls
+  const sizeSelect = $("font-size") as HTMLSelectElement;
+  const page = $("page");
+  page.style.fontFamily = "Calibri, Carlito, 'Segoe UI', sans-serif";
+  page.style.fontSize = sizeSelect.value + "px";
+
+  savedMarkdown = toMarkdown();
+  (window as any).__editor = editor;
+  try {
+    wireToolbar();
+    wireKeyboard();
+    refreshTitle();
+    updateCounts();
+    refreshButtonStates();
+  } catch (e) {
+    (window as any).__bootErr = String((e as Error)?.stack || e);
+    console.error("boot error", e);
+  }
+});
