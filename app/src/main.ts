@@ -2,7 +2,7 @@
 // TipTap + first-party markdown serialization, WordPad chrome wiring,
 // file open/save through Tauri commands.
 
-import { Editor } from "@tiptap/core";
+import { Editor, mergeAttributes } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
 import { Table } from "@tiptap/extension-table";
@@ -11,7 +11,7 @@ import { TableCell } from "@tiptap/extension-table-cell";
 import { TableHeader } from "@tiptap/extension-table-header";
 import TextAlign from "@tiptap/extension-text-align";
 import { Markdown } from "@tiptap/markdown";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
@@ -24,6 +24,86 @@ let savedMarkdown = "";
 let dirty = false;
 
 const SIZES = [12, 13, 14, 15, 16, 18, 20];
+
+/* ---------------- image handling ----------------
+   Markdown stores a portable src (relative `assets/...` when the doc is saved,
+   absolute path otherwise). Display goes through Tauri's asset protocol via a
+   hidden `filePath` attr so the webview can render local files. */
+
+const MarkdownImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      filePath: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("data-file-path"),
+        renderHTML: () => ({}),
+      },
+    };
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    const { filePath, src } = node.attrs as { filePath: string | null; src: string };
+    const display = filePath ? convertFileSrc(filePath) : src;
+    return ["img", mergeAttributes(HTMLAttributes, { src: display })];
+  },
+});
+
+function docDir(): string | null {
+  if (!currentPath) return null;
+  const parts = currentPath.replace(/\\/g, "/").split("/");
+  return parts.slice(0, -1).join("/");
+}
+
+function resolveImagePaths() {
+  const dir = docDir();
+  if (!dir || !editor.view) return;
+  const tr = editor.state.tr;
+  let changed = false;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name !== "image") return;
+    const src = node.attrs.src as string;
+    if (
+      src &&
+      !/^(https?|asset|data):/i.test(src) &&
+      !/^[a-zA-Z]:[\\/]/.test(src) &&
+      !src.startsWith("/")
+    ) {
+      const abs = `${dir}/${src.replace(/^\.\//, "")}`;
+      tr.setNodeMarkup(pos, undefined, { ...node.attrs, filePath: abs });
+      changed = true;
+    }
+  });
+  if (changed) editor.view.dispatch(tr);
+}
+
+async function insertImage() {
+  const picked = await open({
+    multiple: false,
+    filters: [
+      { name: "Images", extensions: ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"] },
+    ],
+  });
+  if (!picked) return;
+  const src = picked as string;
+  const name = src.replace(/\\/g, "/").split("/").pop() as string;
+  let mdSrc = src;
+  let filePath = src;
+  const dir = docDir();
+  if (dir) {
+    const dest = `${dir}/assets/${name}`;
+    try {
+      await invoke("copy_file", { src, dest });
+      mdSrc = `assets/${name}`;
+      filePath = dest;
+      toast(`Copied to assets/ — markdown stays portable`);
+    } catch (e) {
+      toast("Copy failed — linking the original path instead");
+    }
+  } else {
+    toast("Save the document to get a relative assets/ folder — linking full path for now");
+  }
+  (chain() as any).setImage({ src: mdSrc, alt: name, filePath }).run();
+}
 
 /* ---------------- serialization ---------------- */
 
@@ -91,6 +171,7 @@ function toggleSource() {
     $("src-toggle-icon").textContent = "⌨";
     editor.commands.focus("end");
     markDirty();
+    resolveImagePaths();
   }
 }
 
@@ -109,6 +190,7 @@ async function openFile() {
   dirty = false;
   refreshTitle();
   updateCounts();
+  resolveImagePaths();
   toast(`Opened ${fileName()}`);
 }
 
@@ -244,10 +326,8 @@ function wireToolbar() {
     chain().extendMarkRange("link").setLink({ href: url }).run();
   });
 
-  $("btn-image").addEventListener("click", async () => {
-    const url = window.prompt("Image URL or file path:", "");
-    if (!url) return;
-    chain().setImage({ src: url }).run();
+  $("btn-image").addEventListener("click", () => {
+    insertImage();
   });
 
   $("para-style").addEventListener("change", (e) => {
@@ -373,7 +453,7 @@ window.addEventListener("DOMContentLoaded", () => {
     element: $("page"),
     extensions: [
       StarterKit,
-      Image,
+      MarkdownImage,
       TextAlign,
       Table.configure({ resizable: true }),
       TableRow,
