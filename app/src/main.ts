@@ -12,6 +12,7 @@ import { TableHeader } from "@tiptap/extension-table-header";
 import TextAlign from "@tiptap/extension-text-align";
 import { Markdown } from "@tiptap/markdown";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
@@ -125,7 +126,14 @@ function fileName(): string {
 
 function refreshTitle() {
   const star = dirty ? " •" : "";
-  document.title = `${fileName()}${star} — Markdown Pad`;
+  const title = `${fileName()}${star} — Markdown Pad`;
+  document.title = title;
+  // Tauri v2: document.title does not propagate to the native window title
+  try {
+    getCurrentWindow().setTitle(title);
+  } catch {
+    /* permission missing — title bar stays static */
+  }
   $("status-file").textContent = fileName() + (dirty ? " (unsaved)" : "");
 }
 
