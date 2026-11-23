@@ -290,6 +290,7 @@ async function openFileByPath(path: string) {
     updateCounts();
     rememberRecent(path);
     resolveImagePaths();
+    editor.commands.focus("start");
     toast(`Opened ${fileName()}`);
   } catch (e) {
     toast(`Could not open: ${e}`);
@@ -336,6 +337,7 @@ function newDocument() {
   dirty = false;
   refreshTitle();
   updateCounts();
+  editor.commands.focus("start");
   toast("New document");
 }
 
@@ -618,6 +620,7 @@ window.addEventListener("DOMContentLoaded", () => {
     refreshTitle();
     updateCounts();
     refreshButtonStates();
+    editor.commands.focus("end");
   } catch (e) {
     (window as any).__bootErr = String((e as Error)?.stack || e);
     console.error("boot error", e);
