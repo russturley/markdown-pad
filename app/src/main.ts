@@ -106,6 +106,83 @@ async function insertImage() {
   (chain() as any).setImage({ src: mdSrc, alt: name, filePath }).run();
 }
 
+/* ---------------- recent files ---------------- */
+
+const RECENT_KEY = "markdownpad.recent";
+const RECENT_MAX = 8;
+
+function loadRecents(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((x: unknown) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberRecent(path: string) {
+  const norm = path.replace(/\\/g, "/");
+  let list = loadRecents().filter((p) => p.replace(/\\/g, "/") !== norm);
+  list.unshift(path);
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_MAX)));
+  } catch {
+    /* storage full — recents are best-effort */
+  }
+}
+
+function renderRecentMenu() {
+  const menu = $("recent-menu");
+  menu.innerHTML = "";
+  const browse = document.createElement("div");
+  browse.className = "recent-browse";
+  browse.textContent = "📂 Browse…";
+  browse.addEventListener("click", () => {
+    hideRecentMenu();
+    openFile();
+  });
+  menu.appendChild(browse);
+
+  const recents = loadRecents();
+  if (recents.length) {
+    const sep = document.createElement("div");
+    sep.className = "recent-sep";
+    menu.appendChild(sep);
+    for (const p of recents) {
+      const item = document.createElement("div");
+      item.className = "recent-item";
+      const rname = document.createElement("div");
+      rname.className = "rname";
+      rname.textContent = p.replace(/\\/g, "/").split("/").pop() as string;
+      const rpath = document.createElement("div");
+      rpath.className = "rpath";
+      rpath.textContent = p;
+      item.appendChild(rname);
+      item.appendChild(rpath);
+      item.addEventListener("click", () => {
+        hideRecentMenu();
+        openFileByPath(p);
+      });
+      menu.appendChild(item);
+    }
+  } else {
+    const empty = document.createElement("div");
+    empty.className = "recent-empty";
+    empty.textContent = "No recent files yet";
+    menu.appendChild(empty);
+  }
+}
+
+function showRecentMenu() {
+  renderRecentMenu();
+  $("recent-menu").hidden = false;
+}
+
+function hideRecentMenu() {
+  $("recent-menu").hidden = true;
+}
+
 /* ---------------- serialization ---------------- */
 
 function toMarkdown(): string {
@@ -186,20 +263,30 @@ function toggleSource() {
 /* ---------------- file operations ---------------- */
 
 async function openFile() {
-  const path = await open({
+  const picked = await open({
     multiple: false,
     filters: [{ name: "Markdown", extensions: ["md", "markdown", "txt"] }],
   });
-  if (!path) return;
-  const contents = await invoke<string>("read_text_file", { path: path as string });
-  fromMarkdown(contents);
-  currentPath = path as string;
-  savedMarkdown = toMarkdown();
-  dirty = false;
-  refreshTitle();
-  updateCounts();
-  resolveImagePaths();
-  toast(`Opened ${fileName()}`);
+  if (!picked) return;
+  await openFileByPath(picked as string);
+}
+
+async function openFileByPath(path: string) {
+  if (dirty && !window.confirm(`Discard unsaved changes to ${fileName()}?`)) return;
+  try {
+    const contents = await invoke<string>("read_text_file", { path });
+    fromMarkdown(contents);
+    currentPath = path;
+    savedMarkdown = toMarkdown();
+    dirty = false;
+    refreshTitle();
+    updateCounts();
+    rememberRecent(path);
+    resolveImagePaths();
+    toast(`Opened ${fileName()}`);
+  } catch (e) {
+    toast(`Could not open: ${e}`);
+  }
 }
 
 async function saveFileAs() {
@@ -219,6 +306,8 @@ async function writeFile() {
   savedMarkdown = md;
   dirty = false;
   refreshTitle();
+  rememberRecent(currentPath);
+  renderRecentMenu();
   toast(`Saved ${fileName()} — plain markdown, opens anywhere`);
 }
 
@@ -310,7 +399,17 @@ function wireToolbar() {
   on("btn-save", writeFile);
   on("qat-save", writeFile);
   on("btn-saveas", saveFileAs);
-  on("qat-open", openFile);
+  $("qat-open").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const menu = $("recent-menu");
+    if (menu.hidden) showRecentMenu();
+    else hideRecentMenu();
+  });
+  document.addEventListener("click", (e) => {
+    if (!($("recent-menu") as HTMLElement).hidden && !(e.target as HTMLElement).closest("#open-wrap")) {
+      hideRecentMenu();
+    }
+  });
   on("qat-new", newDocument);
   on("btn-about", () =>
     toast("Markdown Pad v0.1 — WYSIWYG editing, markdown files on disk")
