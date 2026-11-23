@@ -235,6 +235,24 @@ function syncSourceFromEditor() {
   $("source").textContent = toMarkdown();
 }
 
+function commitSourceMode(): boolean {
+  /* Parse the raw-source pane back into the editor and leave source mode.
+     Returns false (staying in source mode) if the markdown doesn't parse. */
+  try {
+    fromMarkdown($("source").textContent || "");
+  } catch (e) {
+    toast("Could not parse markdown: " + e);
+    return false;
+  }
+  sourceMode = false;
+  document.body.classList.remove("source-mode");
+  $("src-toggle-label").textContent = "Source";
+  $("src-toggle-icon").textContent = "⌨";
+  markDirty();
+  resolveImagePaths();
+  return true;
+}
+
 function toggleSource() {
   if (!sourceMode) {
     syncSourceFromEditor();
@@ -244,19 +262,8 @@ function toggleSource() {
     $("src-toggle-icon").textContent = "📄";
     $("source").focus();
   } else {
-    try {
-      fromMarkdown($("source").textContent || "");
-    } catch (e) {
-      toast("Could not parse markdown: " + e);
-      return;
-    }
-    sourceMode = false;
-    document.body.classList.remove("source-mode");
-    $("src-toggle-label").textContent = "Source";
-    $("src-toggle-icon").textContent = "⌨";
+    if (!commitSourceMode()) return;
     editor.commands.focus("end");
-    markDirty();
-    resolveImagePaths();
   }
 }
 
@@ -300,9 +307,20 @@ async function saveFileAs() {
 }
 
 async function writeFile() {
+  // Edits made in the raw-source pane only live in the textarea until
+  // committed — save must not write stale editor content.
+  if (sourceMode && !commitSourceMode()) {
+    toast("Fix the markdown error before saving");
+    return;
+  }
   if (!currentPath) return saveFileAs();
   const md = toMarkdown();
-  await invoke("write_text_file", { path: currentPath, contents: md });
+  try {
+    await invoke("write_text_file", { path: currentPath, contents: md });
+  } catch (e) {
+    toast(`Save failed: ${e}`);
+    return;
+  }
   savedMarkdown = md;
   dirty = false;
   refreshTitle();
@@ -583,6 +601,17 @@ window.addEventListener("DOMContentLoaded", () => {
 
   savedMarkdown = toMarkdown();
   (window as any).__editor = editor;
+
+  // Warn instead of discarding unsaved changes when the window closes.
+  getCurrentWindow().onCloseRequested((event) => {
+    if (dirty) {
+      const ok = window.confirm(
+        `${fileName()} has unsaved changes.\nClose anyway?`
+      );
+      if (!ok) event.preventDefault();
+    }
+  });
+
   try {
     wireToolbar();
     wireKeyboard();
