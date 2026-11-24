@@ -13,7 +13,7 @@ import TextAlign from "@tiptap/extension-text-align";
 import { Markdown } from "@tiptap/markdown";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { open, save, confirm } from "@tauri-apps/plugin-dialog";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
@@ -605,12 +605,21 @@ window.addEventListener("DOMContentLoaded", () => {
   (window as any).__editor = editor;
 
   // Warn instead of discarding unsaved changes when the window closes.
-  getCurrentWindow().onCloseRequested((event) => {
-    if (dirty) {
-      const ok = window.confirm(
-        `${fileName()} has unsaved changes.\nClose anyway?`
-      );
-      if (!ok) event.preventDefault();
+  // IMPORTANT: window.confirm() here is a blocking native webview dialog and
+  // deadlocks Tauri v2's close-requested flow — the X button hangs after
+  // answering. Use the async plugin dialog, and destroy() (which bypasses
+  // this handler entirely) once the user confirms.
+  getCurrentWindow().onCloseRequested(async (event) => {
+    if (!dirty) return;
+    event.preventDefault();
+    const ok = await confirm(`${fileName()} has unsaved changes. Close anyway?`, {
+      title: "Markdown Pad",
+      kind: "warning",
+      okLabel: "Close without saving",
+      cancelLabel: "Keep editing",
+    });
+    if (ok) {
+      await getCurrentWindow().destroy();
     }
   });
 
