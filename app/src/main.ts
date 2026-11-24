@@ -550,6 +550,63 @@ function wireKeyboard() {
   });
 }
 
+function inTable(): boolean {
+  try {
+    const { $from } = editor.state.selection;
+    for (let d = $from.depth; d > 0; d--) {
+      if ($from.node(d).type.name === "table") return true;
+    }
+  } catch {
+    /* editor not ready */
+  }
+  return false;
+}
+
+function hideTableMenu() {
+  $("table-menu").hidden = true;
+}
+
+// Right-click menu for tables in page view: column/row structure commands.
+// Only intercepts the context menu while the cursor is inside a table;
+// outside tables the default webview menu (cut/copy/paste) still appears.
+function wireTableMenu() {
+  const menu = $("table-menu");
+  const actions: Array<[string, () => void]> = [
+    ["ctx-col-left", () => chain().addColumnBefore().run()],
+    ["ctx-col-right", () => chain().addColumnAfter().run()],
+    ["ctx-row-above", () => chain().addRowBefore().run()],
+    ["ctx-row-below", () => chain().addRowAfter().run()],
+    ["ctx-col-del", () => chain().deleteColumn().run()],
+    ["ctx-row-del", () => chain().deleteRow().run()],
+    ["ctx-table-del", () => chain().deleteTable().run()],
+  ];
+  for (const [id, run] of actions) {
+    $(id).addEventListener("click", () => {
+      run();
+      hideTableMenu();
+    });
+  }
+  editor.view.dom.addEventListener("contextmenu", (e) => {
+    if (!inTable()) return;
+    e.preventDefault();
+    menu.hidden = false;
+    menu.style.left =
+      Math.min(e.clientX, window.innerWidth - menu.offsetWidth - 8) + "px";
+    menu.style.top =
+      Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 8) + "px";
+  });
+  document.addEventListener("mousedown", (e) => {
+    if (!menu.hidden && e.target instanceof Node && !menu.contains(e.target)) {
+      hideTableMenu();
+    }
+  });
+  window.addEventListener("blur", hideTableMenu);
+  window.addEventListener("scroll", hideTableMenu, true);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") hideTableMenu();
+  });
+}
+
 /* ---------------- boot ---------------- */
 
 const WELCOME_MD = `# Welcome to Markdown Pad
@@ -625,6 +682,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
   try {
     wireToolbar();
+    wireTableMenu();
     wireKeyboard();
     refreshTitle();
     updateCounts();
