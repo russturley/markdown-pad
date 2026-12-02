@@ -195,8 +195,27 @@ body.view-tab .home-panel { display: none; }
 .page h1 { font-size: 28px; margin: 0 0 12px 0; line-height: 1.2; }
 .page h2 { font-size: 21px; margin: 20px 0 10px 0; line-height: 1.25; }
 .page h3 { font-size: 17px; margin: 16px 0 8px 0; }
+.page h4 { font-size: 15px; margin: 14px 0 6px 0; }
+.page h5 { font-size: 13.5px; margin: 12px 0 6px 0; }
+.page h6 { font-size: 12px; margin: 12px 0 6px 0; color: #555; }
 .page p { margin: 0 0 10px 0; }
 .page ul, .page ol { margin: 0 0 12px 0; padding-left: 28px; }
+
+/* Task lists (- [x] / - [ ]): the checkbox IS the marker — no bullet, no extra indent. */
+.page ul[data-type="taskList"] { list-style: none; padding-left: 6px; }
+.page ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: 8px; }
+.page ul[data-type="taskList"] li > label { flex: 0 0 auto; margin-top: 2px; user-select: none; }
+.page ul[data-type="taskList"] li > div { flex: 1 1 auto; }
+.page input[type="checkbox"] {
+  appearance: none; width: 15px; height: 15px; margin: 0;
+  border: 1.5px solid #9aa0a8; border-radius: 3px; background: #fff;
+  cursor: pointer; display: inline-block; position: relative;
+}
+.page input[type="checkbox"]:checked { background: #444444; border-color: #444444; }
+.page input[type="checkbox"]:checked::after {
+  content: "✓"; color: #fff; font-size: 12px; font-weight: 700;
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%);
+}
 .page li { margin-bottom: 4px; }
 .page blockquote {
   margin: 12px 0; padding: 6px 16px;

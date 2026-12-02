@@ -10,6 +10,10 @@ import { TableRow } from "@tiptap/extension-table-row";
 import { TableCell } from "@tiptap/extension-table-cell";
 import { TableHeader } from "@tiptap/extension-table-header";
 import TextAlign from "@tiptap/extension-text-align";
+import { TaskList, TaskItem } from "@tiptap/extension-list";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { Extension } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
 import { Markdown } from "@tiptap/markdown";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -105,6 +109,49 @@ async function insertImage() {
   }
   (chain() as any).setImage({ src: mdSrc, alt: name, filePath }).run();
 }
+
+/** Saves a pasted clipboard image to the document's assets/ folder and inserts it. */
+async function insertImageFile(file: File) {
+  const dir = docDir();
+  if (!dir) {
+    toast("Save the document first — pasted images need an assets/ folder");
+    return;
+  }
+  const ext = (file.type.split("/")[1] || "png").replace("jpeg", "jpg");
+  const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+  const name = `pasted-${stamp}.${ext}`;
+  const dest = `${dir}/assets/${name}`;
+  try {
+    const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
+    await invoke("write_image_file", { path: dest, contents: bytes });
+    (chain() as any).setImage({ src: `assets/${name}`, alt: name, filePath: dest }).run();
+    toast(`Pasted image saved to assets/${name}`);
+  } catch (e) {
+    toast(`Could not save pasted image: ${e}`);
+  }
+}
+
+/* Clipboard images paste as files into assets/, same portability as the ribbon insert. */
+const ImagePaste = Extension.create({
+  name: "imagePaste",
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handlePaste: (_view, event) => {
+            const files = Array.from(event.clipboardData?.files ?? []).filter((f) =>
+              f.type.startsWith("image/"),
+            );
+            if (!files.length) return false;
+            event.preventDefault();
+            for (const f of files) void insertImageFile(f);
+            return true;
+          },
+        },
+      }),
+    ];
+  },
+});
 
 /* ---------------- recent files ---------------- */
 
@@ -376,6 +423,9 @@ function refreshButtonStates() {
   else if (editor.isActive("heading", { level: 1 })) para.value = "h1";
   else if (editor.isActive("heading", { level: 2 })) para.value = "h2";
   else if (editor.isActive("heading", { level: 3 })) para.value = "h3";
+  else if (editor.isActive("heading", { level: 4 })) para.value = "h4";
+  else if (editor.isActive("heading", { level: 5 })) para.value = "h5";
+  else if (editor.isActive("heading", { level: 6 })) para.value = "h6";
   else para.value = "p";
 }
 
@@ -462,7 +512,7 @@ function wireToolbar() {
     if (v === "p") chain().setParagraph().run();
     else if (v === "pre") chain().setCodeBlock().run();
     else if (v === "blockquote") chain().setBlockquote().run();
-    else chain().toggleHeading({ level: Number(v[1]) as 1 | 2 | 3 }).run();
+    else chain().toggleHeading({ level: Number(v[1]) as 1 | 2 | 3 | 4 | 5 | 6 }).run();
     editor.commands.focus();
   });
 
@@ -636,9 +686,14 @@ window.addEventListener("DOMContentLoaded", () => {
   editor = new Editor({
     element: $("page"),
     extensions: [
-      StarterKit,
+      // openOnClick would navigate the app webview to the link target —
+      // links must open in the real browser via the click handler below.
+      StarterKit.configure({ link: { openOnClick: false } }),
       MarkdownImage,
       TextAlign,
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      ImagePaste,
       Table.configure({ resizable: true }),
       TableRow,
       TableCell,
@@ -660,6 +715,17 @@ window.addEventListener("DOMContentLoaded", () => {
 
   savedMarkdown = toMarkdown();
   (window as any).__editor = editor;
+
+  // External links open in the real browser (plugin-opener), never in the webview.
+  editor.view.dom.addEventListener("click", (e) => {
+    const anchor = (e.target as HTMLElement).closest?.("a[href]");
+    if (!anchor) return;
+    const href = anchor.getAttribute("href") || "";
+    if (!/^https?:\/\//i.test(href)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void openUrl(href).catch((err) => toast(`Could not open link: ${err}`));
+  });
 
   // Warn instead of discarding unsaved changes when the window closes.
   // IMPORTANT: window.confirm() here is a blocking native webview dialog and
