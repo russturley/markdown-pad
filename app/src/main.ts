@@ -17,6 +17,7 @@ import { Plugin, TextSelection } from "@tiptap/pm/state";
 import { Markdown } from "@tiptap/markdown";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { listen } from "@tauri-apps/api/event";
 import { open, save, confirm } from "@tauri-apps/plugin-dialog";
 import { findMatches, selectionMatchesQuery } from "./findreplace";
 import type { FindOptions } from "./findreplace";
@@ -1001,6 +1002,20 @@ window.addEventListener("DOMContentLoaded", () => {
     wireKeyboard();
     wireFindReplace();
     $("btn-print").addEventListener("click", () => window.print());
+    /* OS file-open: a double-clicked .md arrives as a launch argument on first
+       start, or via the open-file event when already running (single-instance). */
+    void invoke<string | null>("take_pending_open")
+      .then((pending) => {
+        if (pending) void openFileByPath(pending);
+      })
+      .catch(() => {
+        /* backend without the command — ignore */
+      });
+    void listen<string>("open-file", (e) => {
+      void openFileByPath(e.payload);
+    }).catch(() => {
+      /* event wiring is best-effort */
+    });
     refreshTitle();
     updateCounts();
     refreshButtonStates();

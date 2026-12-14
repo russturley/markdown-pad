@@ -12,8 +12,10 @@ stays clean, portable Markdown.
 
 Grab the current installer from [Releases](../../releases):
 
-- **Windows:** `markdown-pad_0.1.0_x64_en-US.msi` (WiX) or
-  `markdown-pad_0.1.0_x64-setup.exe` (NSIS) — WebView2 is used for rendering
+- **Windows:** the latest `markdown-pad_*_x64_en-US.msi` (WiX) or
+  `markdown-pad_*_x64-setup.exe` (NSIS) from Releases — installers register a
+  **Markdown Pad document** file association for `.md`/`.markdown`; set it as
+  the default app once in Windows Settings and double-clicked files open here
 - **Linux:** build from source (`npm ci && npm run tauri build` in `app/`) or
   grab a `.deb`/`.AppImage` from CI artifacts
 - **macOS:** not yet packaged — build from source
@@ -50,6 +52,9 @@ WordPad workflow for plain-text people:
 - ✅ **New-document UX** (Dec 2026): removed the black focus ring that marked
   the editable area on empty documents (UA outline suppressed on
   `.ProseMirror`); the blinking caret is the affordance
+- ✅ **OS file-open + single instance** (v0.1.1): double-clicked `.md`/`.markdown`
+  files open in the app (launch arguments, forwarded when already running);
+  installers register a Markdown Pad document association
 
 ## Roadmap
 
