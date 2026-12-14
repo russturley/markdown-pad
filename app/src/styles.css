@@ -191,6 +191,13 @@ body.view-tab .home-panel { display: none; }
   line-height: 1.5;
   color: #111;
 }
+
+/* The editable div itself must not show the UA focus ring (black rounded
+   rectangle hugging the first paragraph on an empty/new document).
+   Page focus is signaled by the .page:focus shadow above; the caret
+   remains the affordance inside the page. */
+.ProseMirror { outline: none; }
+.ProseMirror:focus { outline: none; }
 .page:focus { box-shadow: 0 2px 8px rgba(0,0,0,0.35), 0 0 0 1px var(--accent-soft); }
 .page h1 { font-size: 28px; margin: 0 0 12px 0; line-height: 1.2; }
 .page h2 { font-size: 21px; margin: 20px 0 10px 0; line-height: 1.25; }
