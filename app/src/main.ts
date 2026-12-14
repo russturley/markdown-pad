@@ -13,11 +13,13 @@ import TextAlign from "@tiptap/extension-text-align";
 import { TaskList, TaskItem } from "@tiptap/extension-list";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Extension } from "@tiptap/core";
-import { Plugin } from "@tiptap/pm/state";
+import { Plugin, TextSelection } from "@tiptap/pm/state";
 import { Markdown } from "@tiptap/markdown";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save, confirm } from "@tauri-apps/plugin-dialog";
+import { findMatches, selectionMatchesQuery } from "./findreplace";
+import type { FindOptions } from "./findreplace";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
@@ -581,6 +583,244 @@ function wireToolbar() {
   });
 }
 
+/* ---------------- find & replace ---------------- */
+
+function findOptions(): FindOptions {
+  return {
+    caseSensitive: ($("find-case") as HTMLInputElement).checked,
+    wholeWord: ($("find-word") as HTMLInputElement).checked,
+  };
+}
+
+interface FindHit { from: number; to: number }
+
+/** All hits, in document order. WYSIWYG: per-text-node ProseMirror positions
+    (matches never span formatting boundaries — same one-node rule WordPad uses
+    for formatted runs). Source mode: offsets into the pane's textContent. */
+function collectHits(): FindHit[] {
+  const q = ($("find-input") as HTMLInputElement).value;
+  const hits: FindHit[] = [];
+  if (!q) return hits;
+  const opts = findOptions();
+  if (sourceMode) {
+    const text = ($("source") as HTMLElement).textContent ?? "";
+    for (const [s, e] of findMatches(text, q, opts)) hits.push({ from: s, to: e });
+  } else {
+    editor.state.doc.descendants((node, pos) => {
+      if (node.isText && node.text) {
+        for (const [s, e] of findMatches(node.text, q, opts)) {
+          hits.push({ from: pos + s, to: pos + e });
+        }
+      }
+      return true;
+    });
+  }
+  return hits;
+}
+
+function showStatus(msg: string): void {
+  $("find-status").textContent = msg;
+}
+
+/* Map character offsets inside el's textContent to a DOM Range (source pane). */
+function selectOffsets(el: HTMLElement, start: number, end: number): void {
+  const sel = window.getSelection();
+  if (!sel) return;
+  let walked = 0;
+  let startNode: Text | null = null, startOff = 0;
+  let endNode: Text | null = null, endOff = 0;
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const t = n as Text;
+    const len = t.data.length;
+    if (!startNode && walked + len >= start) { startNode = t; startOff = start - walked; }
+    if (!endNode && walked + len >= end) { endNode = t; endOff = end - walked; break; }
+    walked += len;
+  }
+  if (!startNode || !endNode) return;
+  const range = document.createRange();
+  range.setStart(startNode, Math.min(startOff, startNode.data.length));
+  range.setEnd(endNode, Math.min(endOff, endNode.data.length));
+  sel.removeAllRanges();
+  sel.addRange(range);
+  (startNode.parentElement ?? el).scrollIntoView({ block: "center" });
+}
+
+/* Offsets of an existing Range within el's textContent (inverse of the above). */
+function selectionOffsets(el: HTMLElement, range: Range): [number, number] {
+  let walked = 0, start = -1, end = -1;
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const t = n as Text;
+    const len = t.data.length;
+    if (start === -1 && n === range.startContainer) start = walked + range.startOffset;
+    if (end === -1 && n === range.endContainer) end = walked + range.endOffset;
+    walked += len;
+  }
+  return [Math.max(start, 0), Math.max(end, 0)];
+}
+
+function currentSourceSelection(): [number, number] {
+  const sel = window.getSelection();
+  const el = $("source") as HTMLElement;
+  if (sel && sel.rangeCount) return selectionOffsets(el, sel.getRangeAt(0));
+  return [0, 0];
+}
+
+function findNext(backwards = false): void {
+  const q = ($("find-input") as HTMLInputElement).value;
+  if (!q) { showStatus(""); return; }
+  const hits = collectHits();
+  if (!hits.length) { showStatus("No matches"); return; }
+  let target: FindHit;
+  if (sourceMode) {
+    const [selStart, selEnd] = currentSourceSelection();
+    target = backwards
+      ? [...hits].reverse().find(h => h.to < selStart) ?? hits[hits.length - 1]
+      : hits.find(h => h.from > selEnd) ?? hits[0];
+  } else {
+    const { from, to } = editor.state.selection;
+    target = backwards
+      ? [...hits].reverse().find(h => h.to < from) ?? hits[hits.length - 1]
+      : hits.find(h => h.from > to) ?? hits[0];
+  }
+  selectHit(target);
+  showStatus(`${hits.length} match${hits.length === 1 ? "" : "es"}`);
+}
+
+function selectHit(hit: FindHit): void {
+  if (sourceMode) {
+    selectOffsets($("source") as HTMLElement, hit.from, hit.to);
+  } else {
+    const { doc, tr } = editor.state;
+    editor.view.dispatch(
+      tr.setSelection(TextSelection.create(doc, hit.from, hit.to)).scrollIntoView(),
+    );
+  }
+}
+
+function replaceOne(): void {
+  const q = ($("find-input") as HTMLInputElement).value;
+  if (!q) return;
+  const replacement = ($("replace-input") as HTMLInputElement).value;
+  const opts = findOptions();
+  if (sourceMode) {
+    const el = $("source") as HTMLElement;
+    const text = el.textContent ?? "";
+    const [s, e] = currentSourceSelection();
+    const current = text.slice(s, e);
+    if (selectionMatchesQuery(current, q, opts) && s !== e) {
+      el.textContent = text.slice(0, s) + replacement + text.slice(e);
+      selectOffsets(el, s, s + replacement.length);
+      findNext(false);
+    } else {
+      findNext(false);
+      showStatus("No selection match — found next");
+    }
+  } else {
+    const { state, view } = editor;
+    const sel = state.selection;
+    const current = sel.empty
+      ? ""
+      : state.doc.textBetween(sel.from, sel.to, "\n", "\n");
+    if (selectionMatchesQuery(current, q, opts)) {
+      view.dispatch(state.tr.insertText(replacement, sel.from, sel.to).scrollIntoView());
+    }
+    findNext(false);
+  }
+}
+
+function replaceAllHits(): void {
+  const q = ($("find-input") as HTMLInputElement).value;
+  if (!q) return;
+  const replacement = ($("replace-input") as HTMLInputElement).value;
+  const opts = findOptions();
+  if (sourceMode) {
+    const text = ($("source") as HTMLElement).textContent ?? "";
+    const hits = findMatches(text, q, opts);
+    if (!hits.length) { showStatus("No matches"); return; }
+    let out = "", last = 0;
+    for (const [s, e] of hits) { out += text.slice(last, s) + replacement; last = e; }
+    out += text.slice(last);
+    ($("source") as HTMLElement).textContent = out;
+    showStatus(`Replaced ${hits.length}`);
+  } else {
+    const hits = collectHits();
+    if (!hits.length) { showStatus("No matches"); return; }
+    // Replace back-to-front inside one transaction: later edits sit to the
+    // right of every remaining hit, so raw positions stay valid — and the
+    // whole batch is a single undo step.
+    const { state, view } = editor;
+    let tr = state.tr;
+    for (let i = hits.length - 1; i >= 0; i--) {
+      tr.insertText(replacement, hits[i].from, hits[i].to);
+    }
+    view.dispatch(tr);
+    showStatus(`Replaced ${hits.length}`);
+  }
+}
+
+function openFind(): void {
+  const dlg = $("find-dialog");
+  dlg.hidden = false;
+  dlg.classList.add("open");
+  let selText = "";
+  if (sourceMode) {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && !sel.isCollapsed) selText = sel.toString();
+  } else if (!editor.state.selection.empty) {
+    selText = editor.state.doc.textBetween(
+      editor.state.selection.from, editor.state.selection.to, " ", " ",
+    );
+  }
+  const inp = $("find-input") as HTMLInputElement;
+  if (selText && !selText.includes("\n")) inp.value = selText;
+  inp.focus();
+  inp.select();
+  findNext(false);
+}
+
+function closeFind(): void {
+  const dlg = $("find-dialog");
+  dlg.hidden = true;
+  dlg.classList.remove("open");
+  showStatus("");
+  if (sourceMode) ($("source") as HTMLElement).focus();
+  else editor.commands.focus();
+}
+
+function wireFindReplace(): void {
+  const on = (id: string, fn: () => void) => {
+    $(id).addEventListener("click", fn);
+  };
+  on("btn-find", openFind);
+  on("btn-replace", openFind);
+  on("find-close", closeFind);
+  on("find-next", () => findNext(false));
+  on("find-prev", () => findNext(true));
+  on("replace-one", replaceOne);
+  on("replace-all", replaceAllHits);
+  $("find-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); findNext(e.shiftKey); }
+  });
+  $("replace-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); replaceOne(); }
+  });
+  for (const id of ["find-case", "find-word"]) {
+    $(id).addEventListener("change", () => { if (!($("find-input") as HTMLInputElement).value) showStatus(""); else findNext(false); });
+  }
+  $("find-input").addEventListener("input", () => showStatus(""));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("find-dialog").hidden) {
+      e.preventDefault();
+      closeFind();
+    } else if (e.key === "F3") {
+      e.preventDefault();
+      findNext(e.shiftKey);
+    }
+  });
+}
+
 /* ---------------- keyboard ---------------- */
 
 function wireKeyboard() {
@@ -596,6 +836,15 @@ function wireKeyboard() {
     } else if (k === "o") {
       e.preventDefault();
       void openFile();
+    } else if (k === "f") {
+      e.preventDefault();
+      openFind();
+    } else if (k === "h") {
+      e.preventDefault();
+      openFind();
+    } else if (k === "p") {
+      e.preventDefault();
+      window.print();
     }
   });
 }
@@ -750,6 +999,8 @@ window.addEventListener("DOMContentLoaded", () => {
     wireToolbar();
     wireTableMenu();
     wireKeyboard();
+    wireFindReplace();
+    $("btn-print").addEventListener("click", () => window.print());
     refreshTitle();
     updateCounts();
     refreshButtonStates();

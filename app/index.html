@@ -121,8 +121,19 @@
         <button class="rb-btn big" id="btn-save" title="Save (Ctrl+S)"><span>💾</span><span class="lbl">Save</span></button>
         <button class="rb-btn big" id="btn-saveas" title="Save as…"><span>💾₊</span><span class="lbl">Save As</span></button>
         <button class="rb-btn big" id="btn-selectall" title="Select all (Ctrl+A)"><span>▣</span><span class="lbl">Select</span></button>
+        <button class="rb-btn big" id="btn-print" title="Print / Save as PDF (Ctrl+P)"><span>🖨</span><span class="lbl">Print</span></button>
       </div>
       <div class="rb-label">File</div>
+    </div>
+
+    <div class="rb-group">
+      <div class="rb-controls">
+        <div class="rb-col">
+          <button class="rb-btn" id="btn-find" title="Find (Ctrl+F)">🔍 Find</button>
+          <button class="rb-btn" id="btn-replace" title="Replace (Ctrl+H)">🔁 Replace</button>
+        </div>
+      </div>
+      <div class="rb-label">Editing</div>
     </div>
   </div>
 
@@ -190,6 +201,26 @@
   </div>
 
   <div class="toast" id="toast"></div>
+
+  <!-- Find & Replace (Ctrl+F / Ctrl+H) — WordPad-style docked panel -->
+  <div class="find-dialog" id="find-dialog" hidden>
+    <div class="fd-row">
+      <input type="text" id="find-input" placeholder="Find what" spellcheck="false" autocomplete="off" />
+      <button class="fd-btn" id="find-next" title="Find Next (Enter / F3)">Next</button>
+      <button class="fd-btn" id="find-prev" title="Find Previous (Shift+F3)">Prev</button>
+    </div>
+    <div class="fd-row">
+      <input type="text" id="replace-input" placeholder="Replace with" spellcheck="false" autocomplete="off" />
+      <button class="fd-btn" id="replace-one" title="Replace current match, then find next">Replace</button>
+      <button class="fd-btn" id="replace-all" title="Replace every match in one undo step">All</button>
+    </div>
+    <div class="fd-row fd-opts-row">
+      <label><input type="checkbox" id="find-case" /> Match case</label>
+      <label><input type="checkbox" id="find-word" /> Whole word</label>
+      <span class="fd-status" id="find-status"></span>
+      <button class="fd-btn fd-close" id="find-close" title="Close (Esc)">✕</button>
+    </div>
+  </div>
 
   </body>
 </html>
