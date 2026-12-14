@@ -20,19 +20,30 @@ WordPad workflow for plain-text people:
 - **Real file handling**: open/save dialogs, dirty tracking, autosave, recent files
 - Theme-level fonts (markdown stores content, not styling)
 
-## Status (as of Nov 2026)
+## Status (as of Dec 2026)
 
 - ✅ v0.1 working: Tauri 2 shell + TipTap v3 + `@tiptap/markdown`; native window
   verified headless (Xvfb); markdown round-trip tested; commits `d2d6f18`, `02d4c36`
-- ⏸ **Paused until ~Nov 19–25, 2026**: release build needs ~2–3GB disk; this box
-  is at 96% full. Waiting on the Qotom SATA storage upgrade (cable delivery
-  Nov 19–25 — see `~/qotom-storage-upgrade/`). Resume right after the LVM extend.
+- ✅ Editor essentials (Nov–Dec 2026): recent files, safe close/dirty tracking,
+  table context menus, task lists, external links, image paste, H4–H6, focus fixes
+- ✅ **Find & Replace** (Dec 2026): docked WordPad-style panel; Ctrl+F / Ctrl+H /
+  F3 / Shift+F3; match-case + whole-word; works in WYSIWYG and source view;
+  Replace All is one undo step; matcher unit-tested (`test-findreplace.mjs`)
+- ✅ **Print / PDF** (Dec 2026): Ctrl+P or ribbon Print → webview print dialog
+  with print stylesheet (chrome hidden, `@page` 1in margins); Save-as-PDF via
+  the print destination; source mode prints markdown as plain text
+- ✅ **App icon** (Dec 2026): custom Markdown Pad tile (document + M + ↓),
+  generated via `tauri icon` (`app/icon-source.png` kept as source)
+- ✅ **New-document UX** (Dec 2026): removed the black focus ring that marked
+  the editable area on empty documents (UA outline suppressed on
+  `.ProseMirror`); the blinking caret is the affordance
+- ℹ️ The Nov 2026 disk-space pause is resolved (storage upgraded, 51G free).
 
 ## Next steps (on resume)
 
-1. Release build (`cargo build --release`) → installable .deb
-2. Recent-files menu, autosave, find & replace
-3. Windows/macOS packaging + app icon
+1. Windows/macOS packaging (needs a machine per platform; Linux bundles build here)
+2. Image-handling polish (rules beyond `assets/` beside the doc if wanted)
+3. Optional: find-in-match highlighting, regex mode, spell check
 
 
 ## Decisions (locked 2026-09-18)
@@ -60,10 +71,13 @@ WordPad workflow for plain-text people:
 ## Layout
 
 ```
-mockup/            Interactive HTML mockup (open mockup/index.html in a browser)
+mockup/           Interactive HTML mockup (open mockup/index.html in a browser)
   screenshot-page-view.png
   screenshot-source-view.png
-src/               (future) Tauri app: Rust core + TS/ProseMirror frontend
+app/              Tauri 2 app: Rust core (app/src-tauri) + TS/TipTap frontend (app/src)
+  src/findreplace.ts      find matcher (pure, unit-tested)
+  test-roundtrip.mjs      markdown pipeline tests (jsdom headless)
+  test-findreplace.mjs    matcher tests (`node --experimental-strip-types`)
 ```
 
 ## Mockup features (verified working)
