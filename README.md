@@ -5,6 +5,19 @@ familiar interface of classic Windows WordPad: menu bar, ribbon, ruler, white pa
 status bar. One page, no split preview — you type, it renders, and the file on disk
 stays clean, portable Markdown.
 
+![Page view](mockup/screenshot-page-view.png)
+![Source view](mockup/screenshot-source-view.png)
+
+## Install
+
+Grab the current installer from [Releases](../../releases):
+
+- **Windows:** `markdown-pad_0.1.0_x64_en-US.msi` (WiX) or
+  `markdown-pad_0.1.0_x64-setup.exe` (NSIS) — WebView2 is used for rendering
+- **Linux:** build from source (`npm ci && npm run tauri build` in `app/`) or
+  grab a `.deb`/`.AppImage` from CI artifacts
+- **macOS:** not yet packaged — build from source
+
 ## Project scope
 
 Build a real cross-platform desktop app (Windows/macOS/Linux) that replaces the
@@ -37,9 +50,8 @@ WordPad workflow for plain-text people:
 - ✅ **New-document UX** (Dec 2026): removed the black focus ring that marked
   the editable area on empty documents (UA outline suppressed on
   `.ProseMirror`); the blinking caret is the affordance
-- ℹ️ The Nov 2026 disk-space pause is resolved (storage upgraded, 51G free).
 
-## Next steps (on resume)
+## Roadmap
 
 1. Windows/macOS packaging (needs a machine per platform; Linux bundles build here)
 2. Image-handling polish (rules beyond `assets/` beside the doc if wanted)
@@ -88,3 +100,7 @@ app/              Tauri 2 app: Rust core (app/src-tauri) + TS/TipTap frontend (a
 - **Source toggle (Ctrl+M)**: serializes the page to Markdown, edits in source
   parse back to the page — round-trip verified for headings, bold, italic
 - Ruler, zoom slider, live word/character counts, status bar
+
+## License
+
+[MIT](LICENSE)
