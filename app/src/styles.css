@@ -99,16 +99,19 @@ body {
   border-bottom: 1px solid var(--border);
   padding: 4px 6px 6px 6px;
   display: flex;
-  gap: 0;
+  flex-wrap: wrap;      /* narrow window: groups flow onto extra rows */
+  gap: 0 4px;
   flex-shrink: 0;
   min-height: 86px;
+  max-height: 200px;    /* extreme narrow: scroll rather than crush */
+  overflow-y: auto;
   align-items: stretch;
 }
 .rb-group {
   display: flex; flex-direction: column;
   padding: 0 8px;
   border-right: 1px solid var(--border-light);
-  min-width: 0;
+  flex-shrink: 0;       /* never crush a group into overlapping buttons */
 }
 .rb-group:last-child { border-right: none; }
 .rb-controls { display: flex; gap: 2px; flex: 1; align-items: flex-start; flex-wrap: wrap; }
@@ -323,7 +326,7 @@ body.hide-status .statusbar { display: none; }
 .find-dialog {
   display: none;
   position: fixed;
-  top: 118px; /* below ribbon */
+  bottom: 44px; /* above status bar; immune to ribbon height changes */
   right: 16px;
   z-index: 150;
   background: var(--chrome);
